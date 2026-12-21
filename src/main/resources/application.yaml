@@ -1,0 +1,49 @@
+spring:
+  profiles:
+    default: local
+  application:
+    name: tomato
+  datasource:
+    url: ${TOMATO_DB_URL:jdbc:postgresql://localhost:5432/tomatoTest}
+    username: ${TOMATO_DB_USERNAME:postgres}
+    password: ${TOMATO_DB_PASSWORD:postgres123}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: update
+  data:
+    redis:
+      host: ${TOMATO_REDIS_HOST:localhost}
+      port: ${TOMATO_REDIS_PORT:6379}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${TOMATO_JWT_ISSUER:http://localhost:8080}
+
+server:
+  port: ${SERVER_PORT:8080}
+
+tomato:
+  pricing:
+    delivery-fee: ${TOMATO_DELIVERY_FEE:0.00}
+    tax-rate: ${TOMATO_TAX_RATE:0.00}
+  jwt:
+    secret: ${TOMATO_JWT_SECRET:change-this-local-development-secret-at-least-32-chars}
+    issuer: ${TOMATO_JWT_ISSUER:http://localhost:8080}
+    expiry-minutes: ${TOMATO_JWT_EXPIRY_MINUTES:480}
+  payment:
+    webhook-secret: ${TOMATO_PAYMENT_WEBHOOK_SECRET:}
+    timestamp-tolerance-seconds: ${TOMATO_PAYMENT_TIMESTAMP_TOLERANCE_SECONDS:300}
+  eval:
+    actors-enabled: ${TOMATO_EVAL_ACTORS_ENABLED:false}
+  ai:
+    provider: ${TOMATO_AI_PROVIDER:gemini}
+    gemini-api-key: ${TOMATO_GEMINI_API_KEY:}
+    openai-api-key: ${TOMATO_OPENAI_API_KEY:}
+    model: ${TOMATO_AI_MODEL:gemini-2.5-flash}
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
