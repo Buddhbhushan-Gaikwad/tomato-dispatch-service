@@ -72,6 +72,8 @@ class DispatchPostgresRedisIntegrationTests {
 	private static final String WEBHOOK_SECRET = "tomato-local-integration-only-secret";
 	private static final double LAT = 18.52;
 	private static final double LNG = 73.85;
+	private static final double DELIVERY_LAT = 19.52;
+	private static final double DELIVERY_LNG = 75.0;
 
 	private LocalHttpClient http;
 	@Autowired private AccountProvisioningService accounts;
@@ -190,6 +192,11 @@ class DispatchPostgresRedisIntegrationTests {
 						"latitude", LAT, "longitude", LNG));
 		assertEquals(HttpStatus.CREATED, createdRestaurant.getStatusCode());
 		restaurantId = longValue(createdRestaurant.getBody().get("id"));
+		var restaurantDetails = http.send("GET", "/api/restaurants/" + restaurantId, customerToken, null);
+		assertEquals(HttpStatus.OK, restaurantDetails.getStatusCode());
+		Map<String, Object> restaurantLocation = restaurantDetails.getBody();
+		assertEquals(LAT, Double.parseDouble(String.valueOf(restaurantLocation.get("latitude"))), 0.000001);
+		assertEquals(LNG, Double.parseDouble(String.valueOf(restaurantLocation.get("longitude"))), 0.000001);
 		var createdMenu = post("/api/admin/restaurants/" + restaurantId + "/menu-items",
 				adminToken, Map.of("name", "Integration Meal", "description", "Test meal",
 						"unitPrice", new java.math.BigDecimal("100.00"), "available", true));
@@ -213,7 +220,7 @@ class DispatchPostgresRedisIntegrationTests {
 		Map<String, Object> request = Map.of(
 				"restaurant_id", restaurantId,
 				"delivery_address", "Integration delivery address",
-				"delivery_location", Map.of("lat", LAT, "lng", LNG),
+				"delivery_location", Map.of("lat", DELIVERY_LAT, "lng", DELIVERY_LNG),
 				"items", List.of(Map.of("menu_item_id", menuId, "quantity", 1)));
 		var created = http.send("POST", "/api/orders", customerToken, request,
 				Map.of("Idempotency-Key", "it-dispatch-" + suffix));
@@ -253,6 +260,7 @@ class DispatchPostgresRedisIntegrationTests {
 		assertEquals(List.of(riderA, riderB, riderC),
 				locations.nearby(LAT, LNG, 20).stream()
 						.map(RiderLocationService.NearbyRider::riderId).toList());
+		assertTrue(locations.nearby(DELIVERY_LAT, DELIVERY_LNG, 20).isEmpty());
 
 		worker.dispatchDueEvents();
 		RiderOffer firstOffer = offers.findFirstByOrderIdAndRiderIdOrderByCreatedAtDesc(orderId, riderA)
@@ -263,8 +271,15 @@ class DispatchPostgresRedisIntegrationTests {
 		assertEquals(HttpStatus.OK, riderOffers.getStatusCode());
 		List<Map<String, Object>> pendingOffers =
 				(List<Map<String, Object>>) riderOffers.getBody().get("offers");
-		assertTrue(pendingOffers.stream()
-				.anyMatch(row -> String.valueOf(row.get("offerId")).equals(firstOffer.getId().toString())));
+		Map<String, Object> pendingOffer = pendingOffers.stream()
+				.filter(row -> String.valueOf(row.get("offer_id")).equals(firstOffer.getId().toString()))
+				.findFirst().orElseThrow();
+		Map<String, Object> pickupLocation = (Map<String, Object>) pendingOffer.get("pickupLocation");
+		Map<String, Object> deliveryLocation = (Map<String, Object>) pendingOffer.get("deliveryLocation");
+		assertEquals(restaurantId, longValue(pickupLocation.get("restaurantId")));
+		assertEquals(LAT, Double.parseDouble(String.valueOf(pickupLocation.get("latitude"))), 0.000001);
+		assertEquals(DELIVERY_LAT,
+				Double.parseDouble(String.valueOf(deliveryLocation.get("latitude"))), 0.000001);
 		assertEquals(firstOffer.getCreatedAt().plusSeconds(30), firstOffer.getExpiresAt());
 		assertTrue(offers.findByRiderIdAndAcceptedAtIsNullAndExpiredAtIsNullAndRejectedAtIsNullOrderByCreatedAtDesc(riderB)
 				.stream().noneMatch(offer -> offer.getOrder().getId().equals(orderId)));

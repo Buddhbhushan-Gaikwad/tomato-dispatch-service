@@ -24,8 +24,9 @@ public class SecurityConfig {
 
 	public static final String[] PUBLIC_ENDPOINTS = {
 			"/api/auth/login", "/api/auth/register", "/api/payments/webhook",
+			"/api/restaurants/applications", "/api/riders/applications",
 			"/api/eval/actors",
-			"/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html",
+			"/docs", "/docs/**", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html",
 			"/actuator/health"
 	};
 

@@ -164,6 +164,62 @@ class LocalServicesIntegrationTests {
 	}
 
 	@Test
+	void restaurantAndRiderApplicationsStayPendingUntilAdminActivation() {
+		assertLocalDatabaseTarget();
+		String suffix = UUID.randomUUID().toString();
+		String adminEmail = "it-admin-applications-" + suffix + "@example.test";
+		String adminPassword = "LocalIntegrationAdmin123!";
+		testEmails.add(adminEmail);
+		accounts.create(adminEmail, "ADMIN", adminPassword, "Applications Admin", null);
+		String adminToken = login(adminEmail, adminPassword);
+
+		String riderEmail = "it-rider-application-" + suffix + "@example.test";
+		String riderPassword = "LocalIntegrationApplicant123!";
+		var riderApplication = post("/api/riders/applications", null, Map.of(
+				"name", "Applicant Rider", "email", riderEmail, "password", riderPassword,
+				"phone", "9876543210"));
+		assertEquals(HttpStatus.CREATED, riderApplication.getStatusCode());
+		Long riderId = longValue(riderApplication.getBody().get("riderId"));
+		riderIds.add(riderId);
+		assertEquals("PENDING", riderApplication.getBody().get("status"));
+		assertEquals("RIDER_APPLICANT", credentials.findById(riderId).orElseThrow().getRole());
+		assertEquals(HttpStatus.UNAUTHORIZED,
+				http.send("POST", "/api/auth/login", null,
+						Map.of("username", riderEmail, "password", riderPassword)).getStatusCode());
+		var pendingRiders = getResponse("/api/admin/rider-applications", adminToken);
+		assertEquals(HttpStatus.OK, pendingRiders.getStatusCode());
+		assertTrue(((List<Map<String, Object>>) pendingRiders.parsedBody()).stream()
+				.anyMatch(row -> longValue(row.get("id")).equals(riderId)), pendingRiders.rawBody());
+		assertEquals(HttpStatus.OK, patch("/api/admin/riders/" + riderId + "/active",
+				adminToken, Map.of("active", true)).getStatusCode());
+		String riderToken = login(riderEmail, riderPassword);
+		assertEquals(riderId, longValue(get("/api/riders/me", riderToken).get("riderId")));
+
+		String restaurantEmail = "it-restaurant-application-" + suffix + "@example.test";
+		String restaurantPassword = "LocalIntegrationApplicant123!";
+		var restaurantApplication = post("/api/restaurants/applications", null, Map.of(
+				"email", restaurantEmail, "password", restaurantPassword,
+				"ownerName", "Applicant Owner", "phone", "9876543211",
+				"name", "Applicant Kitchen", "description", "Application test",
+				"address", "Latur", "latitude", 18.4088, "longitude", 76.5604));
+		assertEquals(HttpStatus.CREATED, restaurantApplication.getStatusCode());
+		Long restaurantId = longValue(restaurantApplication.getBody().get("restaurantId"));
+		restaurantIds.add(restaurantId);
+		assertEquals("PENDING", restaurantApplication.getBody().get("status"));
+		assertEquals(HttpStatus.UNAUTHORIZED,
+				http.send("POST", "/api/auth/login", null,
+						Map.of("username", restaurantEmail, "password", restaurantPassword)).getStatusCode());
+		var pendingRestaurants = getResponse("/api/admin/restaurant-applications", adminToken);
+		assertEquals(HttpStatus.OK, pendingRestaurants.getStatusCode());
+		assertTrue(((List<Map<String, Object>>) pendingRestaurants.parsedBody()).stream()
+				.anyMatch(row -> longValue(row.get("id")).equals(restaurantId)));
+		assertEquals(HttpStatus.OK, patch("/api/admin/restaurants/" + restaurantId + "/active",
+				adminToken, Map.of("active", true)).getStatusCode());
+		String restaurantToken = login(restaurantEmail, restaurantPassword);
+		assertEquals(HttpStatus.OK, getResponse("/api/orders/restaurant/queue", restaurantToken).getStatusCode());
+	}
+
+	@Test
 	void evalActorsAndSupportAssignmentArePersistentAndRoleScoped() {
 		assertLocalDatabaseTarget();
 		String suffix = UUID.randomUUID().toString();
@@ -349,6 +405,7 @@ class LocalServicesIntegrationTests {
 		for (String email : testEmails) {
 			credentials.findByUsernameIgnoreCase(email).ifPresent(account -> {
 				Long id = account.getId();
+				auditLogs.deleteByActorId(id);
 				credentials.deleteById(id);
 				actors.deleteById(id);
 			});

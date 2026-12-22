@@ -80,9 +80,28 @@ public class AdminController {
 				.orElseThrow(() -> new ApiNotFoundException("Restaurant not found"));
 		boolean previous = restaurant.isActive();
 		restaurant.setActive(request.active());
+		credentials.findById(id).ifPresent(credential -> {
+			if (request.active() && credential.getRole().equals("RESTAURANT_APPLICANT")) {
+				credential.setRole("RESTAURANT");
+			}
+			credential.setEnabled(request.active());
+		});
 		audit.record(auth, "RESTAURANT_ACTIVE_CHANGED", "RESTAURANT", id.toString(),
 				Map.of("from", previous, "to", request.active()));
 		return restaurant(restaurant);
+	}
+
+	@GetMapping("/restaurant-applications")
+	@Transactional(readOnly = true)
+	public List<RestaurantApplicationReview> restaurantApplications() {
+		return credentials.findByRoleOrderByUsername("RESTAURANT_APPLICANT").stream()
+				.map(credential -> restaurants.findById(credential.getId())
+						.orElseThrow(() -> new IllegalStateException("Restaurant application profile is missing")))
+				.map(restaurant -> new RestaurantApplicationReview(restaurant.getId(), restaurant.getName(),
+						restaurant.getDescription(), restaurant.getAddress(), restaurant.getLatitude(),
+						restaurant.getLongitude(), restaurant.getActor().getDisplayName(),
+						restaurant.getActor().getSubject(), restaurant.getActor().getPhone(), "PENDING"))
+				.toList();
 	}
 
 	@PostMapping({"/restaurants/{id}/menu-items", "/restaurants/{id}/menu"})
@@ -147,10 +166,24 @@ public class AdminController {
 		if (!request.active()) rider.setAvailable(false);
 		AccountCredential credential = credentials.findById(id)
 				.orElseThrow(() -> new ApiNotFoundException("Rider credentials not found"));
+		if (request.active() && credential.getRole().equals("RIDER_APPLICANT")) {
+			credential.setRole("RIDER");
+		}
 		credential.setEnabled(request.active());
 		audit.record(auth, "RIDER_ACTIVE_CHANGED", "RIDER", id.toString(),
 				Map.of("from", previous, "to", request.active()));
 		return riderResponse(credential, rider);
+	}
+
+	@GetMapping("/rider-applications")
+	@Transactional(readOnly = true)
+	public List<RiderApplicationReview> riderApplications() {
+		return credentials.findByRoleOrderByUsername("RIDER_APPLICANT").stream()
+				.map(credential -> riders.findById(credential.getId())
+						.orElseThrow(() -> new IllegalStateException("Rider application profile is missing")))
+				.map(rider -> new RiderApplicationReview(rider.getId(), rider.getActor().getDisplayName(),
+						rider.getActor().getSubject(), rider.getActor().getPhone(), rider.getCapacity(), "PENDING"))
+				.toList();
 	}
 
 	@GetMapping("/restaurants/{id}/menu")
@@ -193,10 +226,15 @@ public class AdminController {
 			@NotBlank @Size(max = 200) String name,
 			@Size(max = 2000) String description,
 			@Size(max = 500) String address,
-			@DecimalMin("-90.0") @DecimalMax("90.0") BigDecimal latitude,
-			@DecimalMin("-180.0") @DecimalMax("180.0") BigDecimal longitude) {}
+			@NotNull @DecimalMin("-90.0") @DecimalMax("90.0") BigDecimal latitude,
+			@NotNull @DecimalMin("-180.0") @DecimalMax("180.0") BigDecimal longitude) {}
 	public record RestaurantResponse(Long id, String name, String description, String address,
 			BigDecimal latitude, BigDecimal longitude, boolean active) {}
+	public record RestaurantApplicationReview(Long id, String name, String description, String address,
+			BigDecimal latitude, BigDecimal longitude, String ownerName, String ownerEmail, String ownerPhone,
+			String status) {}
+	public record RiderApplicationReview(Long id, String name, String email, String phone, int capacity,
+			String status) {}
 	public record ActiveRequest(@NotNull Boolean active) {}
 	public record MenuRequest(@NotBlank @Size(max = 200) String name,
 			@Size(max = 2000) String description,

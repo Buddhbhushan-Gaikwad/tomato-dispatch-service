@@ -1,8 +1,11 @@
 package com.tomato.rider;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.time.Clock;
+import java.time.Instant;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.Valid;
 
 import org.springframework.http.HttpStatus;
@@ -25,6 +28,8 @@ import com.tomato.rider.dto.AvailabilityRequest;
 import com.tomato.rider.dto.LocationRequest;
 import com.tomato.rider.entity.Rider;
 import com.tomato.rider.repository.RiderRepository;
+import com.tomato.tracking.EtaEstimator;
+import com.tomato.tracking.TrackingStreamService;
 
 @RestController
 @RequestMapping("/api/riders")
@@ -37,11 +42,14 @@ public class RiderController {
 	private final OrderRepository orders;
 	private final DispatchOutboxEventRepository outbox;
 	private final Clock clock;
+	private final EtaEstimator etaEstimator;
+	private final TrackingStreamService trackingStreams;
 
 	public RiderController(RiderRepository riders,
 			com.tomato.user.repository.AccountCredentialRepository credentials, RiderOfferRepository offers,
 			RiderAssignmentRepository assignments, RiderLocationService locations,
-			OrderRepository orders, DispatchOutboxEventRepository outbox, Clock clock) {
+			OrderRepository orders, DispatchOutboxEventRepository outbox, Clock clock,
+			EtaEstimator etaEstimator, TrackingStreamService trackingStreams) {
 		this.riders = riders;
 		this.credentials = credentials;
 		this.offers = offers;
@@ -50,6 +58,8 @@ public class RiderController {
 		this.orders = orders;
 		this.outbox = outbox;
 		this.clock = clock;
+		this.etaEstimator = etaEstimator;
+		this.trackingStreams = trackingStreams;
 	}
 
 	@GetMapping("/me")
@@ -83,6 +93,7 @@ public class RiderController {
 			method = {RequestMethod.POST, RequestMethod.PUT})
 	@PreAuthorize("hasRole('RIDER')")
 	@org.springframework.web.bind.annotation.ResponseStatus(HttpStatus.NO_CONTENT)
+	@Transactional(readOnly = true)
 	public void location(Authentication auth, @PathVariable Long id,
 			@Valid @RequestBody LocationRequest request) {
 		owned(auth, id);
@@ -91,15 +102,31 @@ public class RiderController {
 			throw new IllegalArgumentException("Invalid location");
 		}
 		locations.update(id, request.lat().doubleValue(), request.lng().doubleValue());
+		Instant lastSeen = clock.instant();
+		for (RiderAssignment assignment : assignments.findByRiderId(id)) {
+			var order = assignment.getOrder();
+			if (order.getStatus() != OrderStatus.READY && order.getStatus() != OrderStatus.PICKED_UP) continue;
+			var estimate = etaEstimator.estimate(order.getStatus(), request.lat().doubleValue(),
+					request.lng().doubleValue(), order.getRestaurant().getLatitude(),
+					order.getRestaurant().getLongitude(), order.getDeliveryLat(), order.getDeliveryLng());
+			trackingStreams.publish(order.getId(), new TrackingStreamService.TrackingEvent(
+					"location", order.getId(), order.getStatus().name(), id, true,
+					request.lat().doubleValue(), request.lng().doubleValue(), lastSeen,
+					estimate == null ? null : estimate.distanceToNextStopKm(),
+					estimate == null ? null : estimate.estimatedRoadDistanceKm(),
+					estimate == null ? null : estimate.etaMinutes(),
+					estimate == null ? "UNAVAILABLE" : estimate.basis()));
+		}
 	}
 
 	@GetMapping("/{id}/offers")
 	@PreAuthorize("hasRole('RIDER')")
+	@Transactional(readOnly = true)
 	public OfferList offers(Authentication auth, @PathVariable Long id) {
 		owned(auth, id);
 		var pending = offers.findByRiderIdAndAcceptedAtIsNullAndExpiredAtIsNullAndRejectedAtIsNullOrderByCreatedAtDesc(id).stream()
 				.filter(offer -> offer.getExpiresAt().isAfter(clock.instant()))
-				.map(offer -> new Offer(offer.getId().toString(), offer.getOrder().getId().toString()))
+				.map(this::offerResponse)
 				.toList();
 		return new OfferList(pending);
 	}
@@ -133,9 +160,21 @@ public class RiderController {
 		offer.accept(now);
 		rider.setActiveAssignmentCount(rider.getActiveAssignmentCount() + 1);
 		assignments.save(new RiderAssignment(offer.getOrder(), rider, offer, now));
+		var point = locations.current(id);
+		var estimate = point == null ? null : etaEstimator.estimate(order.getStatus(),
+				point.latitude(), point.longitude(), order.getRestaurant().getLatitude(),
+				order.getRestaurant().getLongitude(), order.getDeliveryLat(), order.getDeliveryLng());
+		trackingStreams.publishAfterCommit(order.getId(), new TrackingStreamService.TrackingEvent(
+				"rider-assigned", order.getId(), order.getStatus().name(), id, point != null,
+				point == null ? null : point.latitude(), point == null ? null : point.longitude(),
+				point == null ? null : point.lastSeen(),
+				estimate == null ? null : estimate.distanceToNextStopKm(),
+				estimate == null ? null : estimate.estimatedRoadDistanceKm(),
+				estimate == null ? null : estimate.etaMinutes(),
+				estimate == null ? "UNAVAILABLE" : estimate.basis()));
 		outbox.findByOrderIdAndEventType(order.getId(), "DISPATCH_ORDER")
 				.ifPresent(event -> event.markProcessed(now));
-		return new Offer(offer.getId().toString(), offer.getOrder().getId().toString());
+		return offerResponse(offer);
 	}
 
 	@PostMapping("/{id}/offers/{offerId}/reject")
@@ -156,7 +195,17 @@ public class RiderController {
 		offer.reject(now);
 		outbox.findByOrderIdAndEventType(order.getId(), "DISPATCH_ORDER")
 				.ifPresent(event -> event.retryAt(now));
-		return new Offer(offer.getId().toString(), offer.getOrder().getId().toString());
+		return offerResponse(offer);
+	}
+
+	private Offer offerResponse(RiderOffer offer) {
+		var order = offer.getOrder();
+		var restaurant = order.getRestaurant();
+		return new Offer(offer.getId().toString(), order.getId().toString(),
+				new PickupLocation(restaurant.getId(), restaurant.getName(), restaurant.getAddress(),
+						restaurant.getLatitude(), restaurant.getLongitude()),
+				new DeliveryLocation(order.getDeliveryAddress(), order.getDeliveryLat(), order.getDeliveryLng()),
+				offer.getExpiresAt());
 	}
 
 	private Rider owned(Authentication auth, Long id) {
@@ -177,7 +226,12 @@ public class RiderController {
 				locations.lastSeen(rider.getId()));
 	}
 
-	public record Offer(String offerId, String orderId) {}
+	public record Offer(@JsonProperty("offer_id") String offerId,
+			@JsonProperty("order_id") String orderId, PickupLocation pickupLocation,
+			DeliveryLocation deliveryLocation, Instant expiresAt) {}
+	public record PickupLocation(Long restaurantId, String restaurantName, String address,
+			BigDecimal latitude, BigDecimal longitude) {}
+	public record DeliveryLocation(String address, BigDecimal latitude, BigDecimal longitude) {}
 	public record OfferList(List<Offer> offers) {}
 	public record RiderProfile(Long riderId, String name, String email, String phone, int capacity,
 			boolean active, boolean available, int activeAssignments, java.time.Instant lastSeen) {}

@@ -60,5 +60,18 @@ public class Restaurant {
 		this.longitude = longitude;
 		this.updatedAt = Instant.now();
 	}
+	public void setLocationIfMissing(java.math.BigDecimal latitude, java.math.BigDecimal longitude) {
+		if (this.latitude == null || this.longitude == null) {
+			this.latitude = latitude;
+			this.longitude = longitude;
+			this.updatedAt = Instant.now();
+		}
+	}
+	public void setAddressIfMissing(String address) {
+		if (this.address == null || this.address.isBlank()) {
+			this.address = address;
+			this.updatedAt = Instant.now();
+		}
+	}
 	public void setActive(boolean active) { this.active = active; this.updatedAt = Instant.now(); }
 }

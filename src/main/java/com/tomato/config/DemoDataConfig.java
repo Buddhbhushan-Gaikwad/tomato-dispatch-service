@@ -60,13 +60,17 @@ public class DemoDataConfig implements ApplicationRunner {
 		seedCustomer("customer-two@example.test");
 		seedCustomer("customer-three@example.test");
 
-		Restaurant demoKitchen = seedRestaurant("restaurant-demo@example.test", "Demo Kitchen");
+		Restaurant demoKitchen = seedRestaurant("restaurant-demo@example.test", "Demo Kitchen",
+				"Demo Kitchen, Near Ambedkar Chowk, Latur, Maharashtra",
+				new BigDecimal("18.408800"), new BigDecimal("76.560400"));
 		seedMenu(demoKitchen, List.of(
 				new Item("Veg Burger", "120.00"), new Item("Paneer Burger", "160.00"),
 				new Item("French Fries", "90.00"), new Item("Veg Pizza", "220.00"),
 				new Item("Paneer Pizza", "280.00"), new Item("Cold Coffee", "100.00")));
 
-		Restaurant meals = seedRestaurant("maharashtrian-demo@example.test", "Maharashtrian Meals");
+		Restaurant meals = seedRestaurant("maharashtrian-demo@example.test", "Maharashtrian Meals",
+				"Maharashtrian Meals, Near Gandhi Chowk, Latur, Maharashtra",
+				new BigDecimal("18.410000"), new BigDecimal("76.562000"));
 		seedMenu(meals, List.of(
 				new Item("Veg Thali", "150.00"), new Item("Paneer Thali", "190.00"),
 				new Item("Misal Pav", "90.00"), new Item("Poha", "50.00"),
@@ -85,10 +89,16 @@ public class DemoDataConfig implements ApplicationRunner {
 		seedCredential(actor, username, "CUSTOMER");
 	}
 
-	private Restaurant seedRestaurant(String username, String name) {
+	private Restaurant seedRestaurant(String username, String name, String address,
+			BigDecimal latitude, BigDecimal longitude) {
 		ActorIdentity actor = actor(username);
-		Restaurant restaurant = restaurants.findById(actor.getId())
-				.orElseGet(() -> restaurants.save(new Restaurant(actor, name, true)));
+		Restaurant restaurant = restaurants.findById(actor.getId()).orElse(null);
+		if (restaurant == null) {
+			restaurant = restaurants.save(new Restaurant(actor, name, null, address, latitude, longitude, true));
+		} else {
+			restaurant.setLocationIfMissing(latitude, longitude);
+			restaurant.setAddressIfMissing(address);
+		}
 		seedCredential(actor, username, "RESTAURANT");
 		return restaurant;
 	}

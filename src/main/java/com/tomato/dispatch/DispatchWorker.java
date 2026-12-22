@@ -89,8 +89,14 @@ public class DispatchWorker {
 			if (event.getDeadLetteredAt() != null) return;
 		}
 
-		var eligible = locations.nearby(order.getDeliveryLat().doubleValue(),
-				order.getDeliveryLng().doubleValue(), maximumRadiusKm);
+		var restaurant = order.getRestaurant();
+		if (restaurant.getLatitude() == null || restaurant.getLongitude() == null) {
+			event.retryAfter(Duration.ofSeconds(30), "Restaurant pickup coordinates are missing",
+					now, MAX_ATTEMPTS);
+			return;
+		}
+		var eligible = locations.nearby(restaurant.getLatitude().doubleValue(),
+				restaurant.getLongitude().doubleValue(), maximumRadiusKm);
 		for (var candidate : eligible) {
 			var riderOptional = riders.findById(candidate.riderId());
 			if (riderOptional.isEmpty()) continue;

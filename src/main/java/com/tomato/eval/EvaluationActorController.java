@@ -13,7 +13,6 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -35,7 +34,6 @@ import com.tomato.user.service.AccountProvisioningService;
 
 @RestController
 @RequestMapping("/api/eval")
-@Profile({"local", "integration"})
 @ConditionalOnProperty(name = "tomato.eval.actors-enabled", havingValue = "true")
 public class EvaluationActorController {
 	private final AccountProvisioningService accounts;
@@ -60,7 +58,7 @@ public class EvaluationActorController {
 	@ResponseStatus(HttpStatus.CREATED)
 	@Transactional
 	public ActorResponse create(@Valid @RequestBody ActorRequest request) {
-		List<ActorToken> riderActors = new ArrayList<>();
+		List<RiderActorToken> riderActors = new ArrayList<>();
 		List<ActorToken> restaurantActors = new ArrayList<>();
 		List<ActorToken> customerActors = new ArrayList<>();
 
@@ -71,7 +69,7 @@ public class EvaluationActorController {
 					"Evaluation Rider " + (i + 1), null);
 			Rider rider = riders.save(new Rider(account.getActor(), request.riderCapacity(), true, true));
 			locations.update(rider.getId(), request.near().lat(), request.near().lng());
-			riderActors.add(new ActorToken(rider.getId(), auth.login(username, password).accessToken(),
+			riderActors.add(new RiderActorToken(rider.getId(), auth.login(username, password).accessToken(),
 					rider.getCapacity()));
 		}
 
@@ -80,10 +78,14 @@ public class EvaluationActorController {
 			String password = UUID.randomUUID().toString();
 			AccountCredential account = accounts.create(username, "RESTAURANT", password,
 					"Evaluation Restaurant " + (i + 1), null);
+			NearLocation restaurantLocation = request.restaurantLocation() == null
+					? request.near() : request.restaurantLocation();
 			Restaurant restaurant = restaurants.save(new Restaurant(account.getActor(),
-					"Evaluation Restaurant " + (i + 1), true));
+					"Evaluation Restaurant " + (i + 1), null, null,
+					java.math.BigDecimal.valueOf(restaurantLocation.lat()),
+					java.math.BigDecimal.valueOf(restaurantLocation.lng()), true));
 			restaurantActors.add(new ActorToken(restaurant.getId(),
-					auth.login(username, password).accessToken(), null));
+					auth.login(username, password).accessToken()));
 		}
 
 		for (int i = 0; i < request.customers(); i++) {
@@ -93,7 +95,7 @@ public class EvaluationActorController {
 					"Evaluation Customer " + (i + 1), null);
 			Customer customer = customers.save(new Customer(account.getActor()));
 			customerActors.add(new ActorToken(customer.getId(),
-					auth.login(username, password).accessToken(), null));
+					auth.login(username, password).accessToken()));
 		}
 
 		return new ActorResponse(riderActors, restaurantActors, customerActors);
@@ -108,10 +110,12 @@ public class EvaluationActorController {
 			@Min(0) @Max(100) int restaurants,
 			@Min(0) @Max(100) int customers,
 			@NotNull @Valid NearLocation near,
-			@NotNull @Min(1) @Max(50) @JsonAlias("rider_capacity") Integer riderCapacity) {}
+			@NotNull @Min(1) @Max(50) @JsonAlias("rider_capacity") Integer riderCapacity,
+			@JsonAlias("restaurant_location") @Valid NearLocation restaurantLocation) {}
 	public record NearLocation(@DecimalMin("-90") @DecimalMax("90") double lat,
 			@DecimalMin("-180") @DecimalMax("180") double lng) {}
-	public record ActorToken(Long id, String token, Integer capacity) {}
-	public record ActorResponse(List<ActorToken> riders, List<ActorToken> restaurants,
+	public record RiderActorToken(Long id, String token, int capacity) {}
+	public record ActorToken(Long id, String token) {}
+	public record ActorResponse(List<RiderActorToken> riders, List<ActorToken> restaurants,
 			List<ActorToken> customers) {}
 }

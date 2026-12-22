@@ -12,6 +12,7 @@ import com.tomato.order.entity.OrderStatus;
 public interface RiderAssignmentRepository extends JpaRepository<RiderAssignment, Long> {
 	Optional<RiderAssignment> findByOrderId(Long orderId);
 	Optional<RiderAssignment> findByOrderIdAndRiderId(Long orderId, Long riderId);
+	List<RiderAssignment> findByRiderId(Long riderId);
 	@Query("select a from RiderAssignment a where a.order.status = :status")
 	List<RiderAssignment> findByOrderStatus(OrderStatus status);
 	long deleteByOrderId(Long orderId);

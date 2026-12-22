@@ -52,5 +52,6 @@ public class AccountCredential {
 	public String getPasswordHash() { return passwordHash; }
 	public String getRole() { return role; }
 	public boolean isEnabled() { return enabled; }
+	public void setRole(String role) { this.role = role; }
 	public void setEnabled(boolean enabled) { this.enabled = enabled; }
 }

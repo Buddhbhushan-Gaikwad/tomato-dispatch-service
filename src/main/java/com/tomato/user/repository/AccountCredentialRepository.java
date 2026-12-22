@@ -10,4 +10,5 @@ import com.tomato.user.entity.AccountCredential;
 public interface AccountCredentialRepository extends JpaRepository<AccountCredential, Long> {
 	Optional<AccountCredential> findByUsernameIgnoreCase(String username);
 	List<AccountCredential> findByRoleAndEnabledTrueOrderByUsername(String role);
+	List<AccountCredential> findByRoleOrderByUsername(String role);
 }

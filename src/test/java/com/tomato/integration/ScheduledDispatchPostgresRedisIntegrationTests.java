@@ -130,7 +130,8 @@ class ScheduledDispatchPostgresRedisIntegrationTests {
 		var restaurantAccount = accounts.create(restaurantEmail, "RESTAURANT",
 				"LocalScheduledRestaurant123!", "Scheduled Restaurant", null);
 		Restaurant restaurant = restaurants.save(new Restaurant(restaurantAccount.getActor(),
-				"Scheduled Test Kitchen", true));
+				"Scheduled Test Kitchen", null, null,
+				new java.math.BigDecimal("18.52"), new java.math.BigDecimal("73.85"), true));
 		restaurantId = restaurant.getId();
 		MenuItem item = menuItems.save(new MenuItem(restaurant, "Scheduled Meal",
 				new java.math.BigDecimal("100.00"), true));

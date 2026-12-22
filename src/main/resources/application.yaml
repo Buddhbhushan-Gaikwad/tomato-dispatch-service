@@ -38,6 +38,10 @@ tomato:
     timestamp-tolerance-seconds: ${TOMATO_PAYMENT_TIMESTAMP_TOLERANCE_SECONDS:300}
   eval:
     actors-enabled: ${TOMATO_EVAL_ACTORS_ENABLED:false}
+  tracking:
+    average-speed-kmh: ${TOMATO_TRACKING_AVERAGE_SPEED_KMH:25}
+    road-distance-factor: ${TOMATO_TRACKING_ROAD_DISTANCE_FACTOR:1.3}
+    pickup-buffer-minutes: ${TOMATO_TRACKING_PICKUP_BUFFER_MINUTES:3}
   ai:
     provider: ${TOMATO_AI_PROVIDER:gemini}
     gemini-api-key: ${TOMATO_GEMINI_API_KEY:}
@@ -46,4 +50,4 @@ tomato:
 
 springdoc:
   swagger-ui:
-    path: /swagger-ui.html
+    path: /docs

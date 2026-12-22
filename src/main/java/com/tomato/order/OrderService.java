@@ -40,6 +40,7 @@ import com.tomato.payment.repository.PaymentRepository;
 import com.tomato.restaurant.entity.Restaurant;
 import com.tomato.restaurant.repository.RestaurantRepository;
 import com.tomato.rider.repository.RiderRepository;
+import com.tomato.tracking.TrackingStreamService;
 import com.tomato.user.entity.Customer;
 import com.tomato.user.repository.CustomerRepository;
 
@@ -60,6 +61,7 @@ public class OrderService {
 	private final BigDecimal deliveryFee;
 	private final BigDecimal taxRate;
 	private final Clock clock;
+	private final TrackingStreamService trackingStreams;
 
 	public OrderService(OrderRepository orders, CustomerRepository customers,
 			RestaurantRepository restaurants, MenuItemRepository menuItems,
@@ -67,6 +69,7 @@ public class OrderService {
 			RiderAssignmentRepository assignments, RiderRepository riders, PaymentRepository payments,
 			ObjectMapper objectMapper,
 			Clock clock,
+			TrackingStreamService trackingStreams,
 			@Value("${tomato.pricing.delivery-fee:0.00}") BigDecimal deliveryFee,
 			@Value("${tomato.pricing.tax-rate:0.00}") BigDecimal taxRate) {
 		this.orders = orders;
@@ -80,6 +83,7 @@ public class OrderService {
 		this.payments = payments;
 		this.objectMapper = objectMapper;
 		this.clock = clock;
+		this.trackingStreams = trackingStreams;
 		this.deliveryFee = deliveryFee.setScale(2, RoundingMode.HALF_UP);
 		this.taxRate = taxRate;
 		if (deliveryFee.signum() < 0 || taxRate.signum() < 0 || taxRate.compareTo(BigDecimal.ONE) > 0) {
@@ -116,6 +120,9 @@ public class OrderService {
 		Restaurant restaurant = restaurants.findById(request.restaurantId())
 				.filter(Restaurant::isActive)
 				.orElseThrow(() -> new ApiNotFoundException("Active restaurant not found"));
+		if (restaurant.getLatitude() == null || restaurant.getLongitude() == null) {
+			throw new ConflictException("Restaurant pickup coordinates are not configured");
+		}
 
 		Map<Long, Integer> quantities = new TreeMap<>();
 		for (var line : request.items()) {
@@ -172,6 +179,11 @@ public class OrderService {
 
 		boolean restaurant = hasAuthority(auth, "ROLE_RESTAURANT");
 		boolean rider = hasAuthority(auth, "ROLE_RIDER");
+		if (target == OrderStatus.CANCELLED) {
+			cancel(auth, id, order, restaurant);
+			trackingStreams.publishStatusAfterCommit(id, target.name());
+			return response(order);
+		}
 		if (restaurant && !order.getRestaurant().getActor().getSubject().equals(subject(auth))) {
 			throw new AccessDeniedException("Restaurant can only update its own orders");
 		}
@@ -195,10 +207,15 @@ public class OrderService {
 			case ACCEPTED -> restaurant ? OrderStatus.READY : null;
 			case READY -> rider ? OrderStatus.PICKED_UP : null;
 			case PICKED_UP -> rider ? OrderStatus.DELIVERED : null;
-			case DELIVERED -> null;
+			case DELIVERED, CANCELLED -> null;
 		};
 		if (expected == null || target != expected) {
 			throw new ConflictException("Illegal order status transition");
+		}
+		if (target == OrderStatus.READY
+				&& (order.getRestaurant().getLatitude() == null
+						|| order.getRestaurant().getLongitude() == null)) {
+			throw new ConflictException("Restaurant pickup coordinates are not configured");
 		}
 		order.setStatus(target);
 		if (target == OrderStatus.READY) outbox.save(new DispatchOutboxEvent(order, clock.instant()));
@@ -208,7 +225,26 @@ public class OrderService {
 			assignedRider.setActiveAssignmentCount(
 					Math.max(0, assignedRider.getActiveAssignmentCount() - 1));
 		}
+		trackingStreams.publishStatusAfterCommit(id, target.name());
 		return response(order);
+	}
+
+	private void cancel(Authentication auth, Long id, OrderRecord order, boolean restaurant) {
+		boolean customer = hasAuthority(auth, "ROLE_CUSTOMER");
+		boolean customerOwnsOrder = customer
+				&& order.getCustomer().getActor().getSubject().equals(subject(auth));
+		boolean restaurantOwnsOrder = restaurant
+				&& order.getRestaurant().getActor().getSubject().equals(subject(auth));
+		if (!customerOwnsOrder && !restaurantOwnsOrder) {
+			throw new AccessDeniedException("Only the customer or restaurant for this order can cancel it");
+		}
+		if (order.getStatus() != OrderStatus.PLACED) {
+			throw new ConflictException("Only placed orders can be cancelled");
+		}
+		if (payments.existsByOrderIdAndStatus(id, "SUCCEEDED")) {
+			throw new ConflictException("Paid orders cannot be cancelled until refunds are supported");
+		}
+		order.setStatus(OrderStatus.CANCELLED);
 	}
 
 	@Transactional(readOnly = true)
@@ -285,6 +321,10 @@ public class OrderService {
 				item.getUnitPriceSnapshot(), item.getLineSubtotal())).toList();
 		return new OrderDetailResponse(order.getId(), order.getStatus().name(), order.getTotal(),
 				new OrderDetailResponse.RestaurantSummary(order.getRestaurant().getId(),
-						order.getRestaurant().getName()), items, order.getCreatedAt());
+						order.getRestaurant().getName(), order.getRestaurant().getAddress(),
+						order.getRestaurant().getLatitude(), order.getRestaurant().getLongitude()),
+				order.getDeliveryAddress(),
+				new OrderDetailResponse.DeliveryLocation(order.getDeliveryLat(), order.getDeliveryLng()),
+				items, order.getCreatedAt());
 	}
 }

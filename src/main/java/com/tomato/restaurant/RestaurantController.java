@@ -21,7 +21,7 @@ public class RestaurantController {
 	@GetMapping
 	public List<RecordRestaurant> list() {
 		return restaurants.findByActiveTrue().stream()
-				.map(r -> new RecordRestaurant(r.getId(), r.getName()))
+				.map(RestaurantController::record)
 				.toList();
 	}
 
@@ -29,8 +29,14 @@ public class RestaurantController {
 	public RecordRestaurant get(@PathVariable Long id) {
 		Restaurant restaurant = restaurants.findById(id)
 				.orElseThrow(() -> new ApiNotFoundException("Restaurant not found"));
-		return new RecordRestaurant(restaurant.getId(), restaurant.getName());
+		return record(restaurant);
 	}
 
-	public record RecordRestaurant(Long id, String name) {}
+	private static RecordRestaurant record(Restaurant restaurant) {
+		return new RecordRestaurant(restaurant.getId(), restaurant.getName(), restaurant.getAddress(),
+				restaurant.getLatitude(), restaurant.getLongitude());
+	}
+
+	public record RecordRestaurant(Long id, String name, String address,
+			java.math.BigDecimal latitude, java.math.BigDecimal longitude) {}
 }

@@ -32,7 +32,7 @@ public class OrderController {
 	}
 
 	@PostMapping("/{id}/status")
-	@PreAuthorize("hasAnyRole('RESTAURANT','RIDER')")
+	@PreAuthorize("hasAnyRole('CUSTOMER','RESTAURANT','RIDER')")
 	public CreateOrderResponse status(Authentication authentication, @PathVariable Long id,
 			@Valid @RequestBody OrderStatusRequest request) {
 		return orderService.transition(authentication, id, request);
