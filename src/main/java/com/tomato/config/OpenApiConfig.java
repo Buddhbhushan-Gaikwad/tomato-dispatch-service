@@ -9,7 +9,7 @@ import org.springframework.context.annotation.Configuration;
 
 @Configuration
 @OpenAPIDefinition(
-		info = @Info(title = "Tomato Local Food Delivery API", version = "1.0"),
+		info = @Info(title = "Tomatogi  Local Food Delivery API", version = "1.0"),
 		security = @SecurityRequirement(name = "bearerAuth"))
 @SecurityScheme(name = "bearerAuth", type = SecuritySchemeType.HTTP, scheme = "bearer", bearerFormat = "JWT")
 public class OpenApiConfig {
