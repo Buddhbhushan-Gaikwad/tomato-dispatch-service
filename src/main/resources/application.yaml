@@ -38,6 +38,11 @@ tomato:
     secret: ${TOMATO_JWT_SECRET:change-this-local-development-secret-at-least-32-chars}
     issuer: ${TOMATO_JWT_ISSUER:http://localhost:8080}
     expiry-minutes: ${TOMATO_JWT_EXPIRY_MINUTES:480}
+  demo-admin:
+    email: ${DEMO_ADMIN_EMAIL:admin-demo@example.com}
+    password: ${DEMO_ADMIN_PASSWORD:TomatoAdmin@123}
+    name: ${DEMO_ADMIN_NAME:Demo Administrator}
+    role: ${DEMO_ADMIN_ROLE:ADMIN}
   payment:
     webhook-secret: ${TOMATO_PAYMENT_WEBHOOK_SECRET:}
     timestamp-tolerance-seconds: ${TOMATO_PAYMENT_TIMESTAMP_TOLERANCE_SECONDS:300}
