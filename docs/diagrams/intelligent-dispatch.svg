@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900" role="img" aria-labelledby="title desc">
+  <title id="title">Tomato intelligent dispatch workflow</title>
+  <desc id="desc">A paid order reaches READY, an outbox event is committed, a scheduled worker selects fresh eligible riders, riders poll expiring offers, and an accepted offer becomes a locked assignment. Rejection, expiry, or no eligible rider retries through the database outbox.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#526579"/></marker>
+    <style>
+      .bg{fill:#f6f8fb}.node{fill:#fff;stroke:#71879a;stroke-width:2;rx:14}.db{fill:#e2f2ef;stroke:#298678;stroke-width:2;rx:14}.actor{fill:#203b53;stroke:#203b53;stroke-width:2;rx:14}.retry{fill:#fff4e5;stroke:#c08435;stroke-width:2;rx:14}.title{font:700 22px Arial,sans-serif;fill:#203b53}.label{font:600 16px Arial,sans-serif;fill:#203b53}.small{font:14px Arial,sans-serif;fill:#405466}.white{fill:#fff}.line{fill:none;stroke:#526579;stroke-width:2.5;marker-end:url(#arrow)}.dash{fill:none;stroke:#526579;stroke-width:2.5;stroke-dasharray:8 7;marker-end:url(#arrow)}
+    </style>
+  </defs>
+  <rect class="bg" width="1440" height="900"/>
+  <text class="title" x="48" y="48">Tomato | Intelligent Dispatch Workflow</text>
+  <text class="small" x="48" y="75">Durable asynchronous dispatch begins at READY; it is not part of order creation.</text>
+
+  <rect class="actor" x="48" y="132" width="250" height="100"/>
+  <text class="label white" x="72" y="170">Restaurant</text>
+  <text class="small white" x="72" y="200">Marks paid order READY</text>
+
+  <rect class="db" x="360" y="112" width="330" height="145"/>
+  <text class="label" x="384" y="150">PostgreSQL transaction</text>
+  <text class="small" x="384" y="181">Order status = READY</text>
+  <text class="small" x="384" y="207">Insert DISPATCH_ORDER outbox event</text>
+  <text class="small" x="384" y="233">Commit both before returning</text>
+
+  <rect class="node" x="780" y="112" width="300" height="145"/>
+  <text class="label" x="804" y="150">Scheduled DispatchWorker</text>
+  <text class="small" x="804" y="181">Poll due rows every 5 sec</text>
+  <text class="small" x="804" y="207">Lock/select batch of up to 20</text>
+  <text class="small" x="804" y="233">Check order and existing assignment</text>
+
+  <rect class="db" x="1140" y="112" width="250" height="145"/>
+  <text class="label" x="1164" y="150">PostgreSQL</text>
+  <text class="small" x="1164" y="181">Outbox, rider state,</text>
+  <text class="small" x="1164" y="207">offers and assignments</text>
+  <text class="small" x="1164" y="233">locks and unique order ID</text>
+
+  <rect class="node" x="780" y="350" width="300" height="150"/>
+  <text class="label" x="804" y="388">Candidate selection</text>
+  <text class="small" x="804" y="418">Redis GEO: nearest fresh locations</text>
+  <text class="small" x="804" y="444">PostgreSQL: active, available,</text>
+  <text class="small" x="804" y="470">under capacity, not already offered</text>
+
+  <rect class="db" x="1140" y="360" width="250" height="130"/>
+  <text class="label" x="1164" y="398">Redis rider GEO</text>
+  <text class="small" x="1164" y="428">Search radius 20 km default</text>
+  <text class="small" x="1164" y="454">Freshness limit 60 sec default</text>
+
+  <rect class="retry" x="360" y="355" width="330" height="135"/>
+  <text class="label" x="384" y="393">No eligible candidate / retry</text>
+  <text class="small" x="384" y="423">Backoff, attempt counter, dead-letter</text>
+  <text class="small" x="384" y="449">after 12 attempts; missing pickup</text>
+  <text class="small" x="384" y="475">coordinates retry after 30 sec</text>
+
+  <rect class="actor" x="48" y="585" width="250" height="105"/>
+  <text class="label white" x="72" y="625">Rider client</text>
+  <text class="small white" x="72" y="655">Polls offers; no push delivery</text>
+
+  <rect class="node" x="360" y="565" width="330" height="145"/>
+  <text class="label" x="384" y="603">Offer record</text>
+  <text class="small" x="384" y="633">One rider; 30-second expiry</text>
+  <text class="small" x="384" y="659">Offer includes pickup/delivery</text>
+  <text class="small" x="384" y="685">coordinates; rider polls via REST</text>
+
+  <rect class="node" x="780" y="565" width="300" height="145"/>
+  <text class="label" x="804" y="603">Accept offer</text>
+  <text class="small" x="804" y="633">Lock and recheck READY, expiry,</text>
+  <text class="small" x="804" y="659">freshness, availability, capacity</text>
+  <text class="small" x="804" y="685">and no existing assignment</text>
+
+  <rect class="db" x="1140" y="565" width="250" height="145"/>
+  <text class="label" x="1164" y="603">Assignment + history</text>
+  <text class="small" x="1164" y="633">Unique order assignment</text>
+  <text class="small" x="1164" y="659">Increment active count</text>
+  <text class="small" x="1164" y="685">Mark outbox processed</text>
+
+  <path class="line" d="M298 182 H360"/>
+  <path class="line" d="M690 182 H780"/>
+  <path class="line" d="M1080 182 H1140"/>
+  <path class="line" d="M930 257 V350"/>
+  <path class="line" d="M1140 425 H1080"/>
+  <path class="line" d="M780 425 H690"/>
+  <path class="dash" d="M525 355 V290 H900 V257"/>
+  <path class="line" d="M780 450 H730 V637 H690"/>
+  <path class="line" d="M298 637 H360"/>
+  <path class="line" d="M690 637 H780"/>
+  <path class="line" d="M1080 637 H1140"/>
+  <path class="dash" d="M360 637 H320 V290 H520 V257"/>
+  <text class="small" x="48" y="790">Rejection and expiry make the outbox eligible again. A new candidate is selected on a later worker poll.</text>
+  <text class="small" x="48" y="820">Order status updates after assignment are explicit rider actions: READY → PICKED_UP → DELIVERED.</text>
+</svg>

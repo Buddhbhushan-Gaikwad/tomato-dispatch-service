@@ -24,6 +24,8 @@ public class Restaurant {
 	@Column(precision = 9, scale = 6)
 	private java.math.BigDecimal longitude;
 	private boolean active;
+	@Column(name = "accepting_orders", nullable = false)
+	private boolean acceptingOrders = true;
 	@Column(nullable = false)
 	private Instant createdAt = Instant.now();
 	@Column
@@ -51,6 +53,8 @@ public class Restaurant {
 	public java.math.BigDecimal getLongitude() { return longitude; }
 	public ActorIdentity getActor() { return actor; }
 	public boolean isActive() { return active; }
+	public boolean isAcceptingOrders() { return acceptingOrders; }
+	public Instant getUpdatedAt() { return updatedAt; }
 	public void update(String name, String description, String address,
 			java.math.BigDecimal latitude, java.math.BigDecimal longitude) {
 		this.name = name;
@@ -58,6 +62,15 @@ public class Restaurant {
 		this.address = address;
 		this.latitude = latitude;
 		this.longitude = longitude;
+		this.updatedAt = Instant.now();
+	}
+	public void updateProfile(String name, String description, String address,
+			java.math.BigDecimal latitude, java.math.BigDecimal longitude) {
+		if (name != null) this.name = name;
+		if (description != null) this.description = description;
+		if (address != null) this.address = address;
+		if (latitude != null) this.latitude = latitude;
+		if (longitude != null) this.longitude = longitude;
 		this.updatedAt = Instant.now();
 	}
 	public void setLocationIfMissing(java.math.BigDecimal latitude, java.math.BigDecimal longitude) {
@@ -74,4 +87,8 @@ public class Restaurant {
 		}
 	}
 	public void setActive(boolean active) { this.active = active; this.updatedAt = Instant.now(); }
+	public void setAcceptingOrders(boolean acceptingOrders) {
+		this.acceptingOrders = acceptingOrders;
+		this.updatedAt = Instant.now();
+	}
 }

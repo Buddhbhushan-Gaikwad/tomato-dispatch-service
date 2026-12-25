@@ -1,6 +1,7 @@
 package com.tomato.config;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -47,6 +48,12 @@ class SecurityConfigTests {
 	void rejectsRequestsWithoutAuthentication() throws Exception {
 		mockMvc.perform(get("/test/authenticated"))
 				.andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	void exposesHealthCheckWithoutAuthentication() throws Exception {
+		mockMvc.perform(get("/actuator/health"))
+				.andExpect(result -> assertNotEquals(401, result.getResponse().getStatus()));
 	}
 
 	@Test

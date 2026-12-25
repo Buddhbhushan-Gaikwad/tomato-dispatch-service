@@ -34,9 +34,9 @@ public class RestaurantController {
 
 	private static RecordRestaurant record(Restaurant restaurant) {
 		return new RecordRestaurant(restaurant.getId(), restaurant.getName(), restaurant.getAddress(),
-				restaurant.getLatitude(), restaurant.getLongitude());
+			restaurant.getLatitude(), restaurant.getLongitude(), restaurant.isAcceptingOrders());
 	}
 
 	public record RecordRestaurant(Long id, String name, String address,
-			java.math.BigDecimal latitude, java.math.BigDecimal longitude) {}
+			java.math.BigDecimal latitude, java.math.BigDecimal longitude, boolean acceptingOrders) {}
 }

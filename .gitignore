@@ -36,4 +36,8 @@ build/
 /docs/
 !/docs/
 /docs/*
-!/docs/END_TO_END_TESTING_GUIDE.md
+!/docs/ARCHITECTURE.md
+!/docs/Tomato_Multi_Account.postman_collection.json
+!/docs/Tomato.postman_environment.json
+!/docs/diagrams/
+!/docs/diagrams/*.svg

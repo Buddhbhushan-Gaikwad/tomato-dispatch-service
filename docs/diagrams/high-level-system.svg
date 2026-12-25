@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900" role="img" aria-labelledby="title desc">
+  <title id="title">Tomato high-level system architecture</title>
+  <desc id="desc">Client applications connect through stateless JWT security to a single Spring Boot modular monolith, which uses PostgreSQL, Redis, a scheduled dispatch worker, external payment callbacks, and configured AI providers.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#526579"/></marker>
+    <style>
+      .bg{fill:#f6f8fb}.box{fill:#fff;stroke:#9aabba;stroke-width:2;rx:14}.group{fill:#edf3f8;stroke:#607b92;stroke-width:2;rx:20}.dark{fill:#203b53;stroke:#203b53}.data{fill:#e2f2ef;stroke:#298678;stroke-width:2;rx:14}.external{fill:#fff4e5;stroke:#c08435;stroke-width:2;rx:14}.title{font:700 22px Arial,sans-serif;fill:#203b53}.label{font:600 16px Arial,sans-serif;fill:#203b53}.small{font:14px Arial,sans-serif;fill:#405466}.white{fill:#fff}.line{fill:none;stroke:#526579;stroke-width:2.5;marker-end:url(#arrow)}.dash{fill:none;stroke:#526579;stroke-width:2.5;stroke-dasharray:8 7;marker-end:url(#arrow)}
+    </style>
+  </defs>
+  <rect class="bg" width="1440" height="900"/>
+  <text class="title" x="48" y="48">Tomato | High-Level System Architecture</text>
+  <text class="small" x="48" y="75">One deployable Spring Boot modular monolith; domain modules call in-process.</text>
+
+  <rect class="box" x="48" y="118" width="300" height="145"/>
+  <text class="label" x="72" y="150">Client applications</text>
+  <text class="small" x="72" y="181">Customer • Restaurant • Rider</text>
+  <text class="small" x="72" y="207">Administrator • Support agent</text>
+  <text class="small" x="72" y="235">HTTPS / JSON; customer SSE stream</text>
+
+  <rect class="external" x="48" y="310" width="300" height="115"/>
+  <text class="label" x="72" y="350">Payment event sender</text>
+  <text class="small" x="72" y="380">External signed webhook caller</text>
+  <text class="small" x="72" y="406">Provider identity is unspecified</text>
+
+  <rect class="group" x="390" y="108" width="720" height="570"/>
+  <text class="title" x="420" y="145">Tomato Spring Boot application</text>
+  <rect class="dark" x="425" y="172" width="650" height="90" rx="12"/>
+  <text class="label white" x="450" y="205">API boundary and security</text>
+  <text class="small white" x="450" y="235">REST controllers • stateless JWT resource server • role and ownership checks</text>
+
+  <rect class="box" x="425" y="290" width="310" height="194"/>
+  <text class="label" x="448" y="322">In-process domain modules</text>
+  <text class="small" x="448" y="352">Auth and actor accounts</text>
+  <text class="small" x="448" y="378">Restaurant catalog and menus</text>
+  <text class="small" x="448" y="404">Orders and payment status</text>
+  <text class="small" x="448" y="430">Rider profiles and dispatch</text>
+  <text class="small" x="448" y="456">Tracking, support, AI, admin</text>
+
+  <rect class="box" x="765" y="290" width="310" height="194"/>
+  <text class="label" x="788" y="322">Background and streams</text>
+  <text class="small" x="788" y="352">DispatchWorker polls durable outbox</text>
+  <text class="small" x="788" y="378">PostgreSQL row locking / retry state</text>
+  <text class="small" x="788" y="404">TrackingStreamService emits SSE</text>
+  <text class="small" x="788" y="430">SSE subscribers are process-local</text>
+  <text class="small" x="788" y="456">No broker or dispatch push channel</text>
+
+  <rect class="external" x="425" y="520" width="310" height="112"/>
+  <text class="label" x="448" y="552">Payment webhook handling</text>
+  <text class="small" x="448" y="582">Public route; HMAC-SHA256 + timestamp</text>
+  <text class="small" x="448" y="608">Event and payment saved transactionally</text>
+
+  <rect class="box" x="765" y="520" width="310" height="112"/>
+  <text class="label" x="788" y="552">AI support module</text>
+  <text class="small" x="788" y="582">Verify order context; log interaction</text>
+  <text class="small" x="788" y="608">Calls provider over outbound HTTPS</text>
+
+  <rect class="data" x="1160" y="185" width="235" height="170"/>
+  <text class="label" x="1185" y="220">PostgreSQL</text>
+  <text class="small" x="1185" y="250">Durable identities, menus,</text>
+  <text class="small" x="1185" y="276">orders, payments, outbox,</text>
+  <text class="small" x="1185" y="302">assignments, support, audit</text>
+
+  <rect class="data" x="1160" y="415" width="235" height="145"/>
+  <text class="label" x="1185" y="450">Redis</text>
+  <text class="small" x="1185" y="480">Rider GEO positions</text>
+  <text class="small" x="1185" y="506">Expiring last-seen keys</text>
+  <text class="small" x="1185" y="532">Not durable rider eligibility</text>
+
+  <rect class="external" x="1160" y="625" width="235" height="135"/>
+  <text class="label" x="1185" y="662">External AI provider</text>
+  <text class="small" x="1185" y="692">Gemini or OpenAI, configured</text>
+  <text class="small" x="1185" y="718">API key and network required</text>
+
+  <path class="line" d="M348 187 H390 V217 H425"/>
+  <path class="dash" d="M348 365 H385 V576 H425"/>
+  <path class="line" d="M735 386 H765"/>
+  <path class="line" d="M1108 385 H1160 V270"/>
+  <path class="line" d="M1108 435 H1160 V485"/>
+  <path class="dash" d="M1075 575 H1125 V690 H1160"/>
+  <text class="small" x="48" y="742">External boundary: payment event sender and AI provider are integrations, not Tomato modules.</text>
+  <text class="small" x="48" y="772">Deployment: containerized JVM app plus external PostgreSQL and Redis; no specific cloud topology is implied.</text>
+</svg>

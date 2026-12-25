@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1560" height="1220" viewBox="0 0 1560 1220" role="img" aria-labelledby="title desc">
+  <title id="title">Tomato PostgreSQL entity relationship diagram</title>
+  <desc id="desc">Principal Flyway tables and foreign-key relationships for actor profiles, restaurants and menus, customers and orders, payment, dispatch, support, AI logs, audit, and deactivation requests.</desc>
+  <defs>
+    <style>
+      .bg{fill:#f6f8fb}.entity{fill:#fff;stroke:#71879a;stroke-width:2;rx:10}.head{fill:#203b53}.data{fill:#e2f2ef;stroke:#298678;stroke-width:2;rx:10}.support{fill:#f0eafa;stroke:#8060a5;stroke-width:2;rx:10}.title{font:700 22px Arial,sans-serif;fill:#203b53}.name{font:600 14px Arial,sans-serif;fill:#fff}.field{font:12px Arial,sans-serif;fill:#405466}.rel{fill:none;stroke:#71879a;stroke-width:1.8}.reltext{font:12px Arial,sans-serif;fill:#526579}
+    </style>
+    <g id="entity">
+      <rect class="entity" width="250" height="88"/>
+      <rect class="head" width="250" height="28" rx="9"/>
+    </g>
+  </defs>
+  <rect class="bg" width="1560" height="1220"/>
+  <text class="title" x="42" y="42">Tomato | PostgreSQL Entity Relationships</text>
+  <text class="field" x="42" y="67">Principal tables and foreign-key direction (FK names omitted for readability)</text>
+
+  <path class="rel" d="M165 188 V225"/><text class="reltext" x="173" y="213">1:1</text>
+  <path class="rel" d="M290 140 H300 V430 H270"/><text class="reltext" x="302" y="312">profile PK/FK</text>
+  <path class="rel" d="M290 160 H330 V350 H480 V390"/>
+  <path class="rel" d="M290 180 H330 V285 H885 V390"/>
+  <path class="rel" d="M480 478 V520"/><text class="reltext" x="488" y="510">1:N</text>
+  <path class="rel" d="M145 478 V610 H380 V680"/><text class="reltext" x="251" y="604">1:N</text>
+  <path class="rel" d="M605 430 H650 V745 H630"/><text class="reltext" x="638" y="610">1:N</text>
+  <path class="rel" d="M380 720 H270"/><text class="reltext" x="285" y="710">1:N</text>
+  <path class="rel" d="M355 560 H320 V720 H270"/><text class="reltext" x="279" y="705">1:N</text>
+  <path class="rel" d="M270 450 H300 V810 H145 V835"/><text class="reltext" x="303" y="800">1:N</text>
+  <path class="rel" d="M630 690 H730 V560 H760"/><text class="reltext" x="681" y="678">1:N</text>
+  <path class="rel" d="M630 720 H680 V804 H720"/><text class="reltext" x="681" y="790">1:N</text>
+  <path class="rel" d="M630 740 H700 V919 H720"/><text class="reltext" x="702" y="906">1:N</text>
+  <path class="rel" d="M845 848 V875"/>
+  <path class="rel" d="M630 700 H1040 V804 H1070"/><text class="reltext" x="1005" y="792">1:N</text>
+  <path class="rel" d="M630 720 H1035 V430 H1070"/><text class="reltext" x="1040" y="415">1:N</text>
+  <path class="rel" d="M630 745 H1450 V560 H1320"/><text class="reltext" x="1350" y="736">0..1/order</text>
+  <path class="rel" d="M630 755 H1040 V694 H1070"/><text class="reltext" x="1002" y="686">1:N</text>
+  <path class="rel" d="M1010 430 H1070"/><text class="reltext" x="1018" y="420">1:N</text>
+  <path class="rel" d="M885 478 V495 H1030 V560 H1070"/><text class="reltext" x="1034" y="548">1:N</text>
+  <path class="rel" d="M885 478 V520"/><text class="reltext" x="893" y="510">1:N</text>
+  <path class="rel" d="M1010 450 H1040 V694 H1070"/><text class="reltext" x="1044" y="635">1:N</text>
+  <path class="rel" d="M270 430 H320 V1044 H400"/><text class="reltext" x="325" y="977">1:N</text>
+  <path class="rel" d="M270 450 H340 V980 H820 V1000"/><text class="reltext" x="345" y="967">1:N</text>
+  <path class="rel" d="M525 1088 V1125"/><text class="reltext" x="535" y="1112">1:N</text>
+  <path class="rel" d="M650 1044 H680 V1169"/><text class="reltext" x="654" y="1112">1:N</text>
+  <path class="rel" d="M650 1044 H720"/><text class="reltext" x="665" y="1036">0..1 conversation</text>
+  <path class="rel" d="M970 1044 H1070"/><text class="reltext" x="985" y="1036">1:N</text>
+
+  <g transform="translate(40 100)"><use href="#entity"/><text class="name" x="12" y="19">actor_identity</text><text class="field" x="12" y="48">PK id • unique subject • display_name</text><text class="field" x="12" y="68">phone • created_at</text></g>
+  <g transform="translate(40 225)"><use href="#entity"/><text class="name" x="12" y="19">account_credential</text><text class="field" x="12" y="48">PK/FK id → actor_identity • username</text><text class="field" x="12" y="68">password_hash • role • enabled</text></g>
+  <g transform="translate(20 390)"><use href="#entity"/><text class="name" x="12" y="19">customer</text><text class="field" x="12" y="48">PK/FK id → actor_identity</text><text class="field" x="12" y="68">created_at</text></g>
+  <g transform="translate(355 390)"><use href="#entity"/><text class="name" x="12" y="19">restaurant</text><text class="field" x="12" y="48">PK/FK id → actor_identity • active</text><text class="field" x="12" y="68">location • accepting_orders</text></g>
+  <g transform="translate(760 390)"><use href="#entity"/><text class="name" x="12" y="19">rider</text><text class="field" x="12" y="48">PK/FK id → actor_identity</text><text class="field" x="12" y="68">active • available • capacity • count</text></g>
+  <g transform="translate(355 520)"><use href="#entity"/><text class="name" x="12" y="19">menu_item</text><text class="field" x="12" y="48">FK restaurant_id • unit_price • available</text><text class="field" x="12" y="68">deleted flag (soft delete)</text></g>
+  <g transform="translate(380 680)"><use href="#entity"/><text class="name" x="12" y="19">order_record</text><text class="field" x="12" y="48">FK customer_id • restaurant_id • status</text><text class="field" x="12" y="68">delivery location • pricing snapshot • total</text></g>
+  <g transform="translate(20 680)"><use href="#entity"/><text class="name" x="12" y="19">order_item</text><text class="field" x="12" y="48">FK order_id • menu_item_id</text><text class="field" x="12" y="68">name / price snapshots • quantity</text></g>
+  <g transform="translate(20 835)"><use href="#entity"/><text class="name" x="12" y="19">idempotency_record</text><text class="field" x="12" y="48">FK customer_id • optional unique order_id</text><text class="field" x="12" y="68">key • request hash • response snapshot</text></g>
+  <g transform="translate(720 760)"><use href="#entity"/><text class="name" x="12" y="19">payment</text><text class="field" x="12" y="48">FK order_id • optional unique source_event_id</text><text class="field" x="12" y="68">amount • status • currency_code</text></g>
+  <g transform="translate(720 875)"><use href="#entity"/><text class="name" x="12" y="19">payment_webhook_event</text><text class="field" x="12" y="48">PK event_id • FK order_id</text><text class="field" x="12" y="68">canonical_event_sha256 • event_type</text></g>
+  <g transform="translate(1070 760)"><use href="#entity"/><text class="name" x="12" y="19">dispatch_outbox_event</text><text class="field" x="12" y="48">FK order_id • available_at • attempts</text><text class="field" x="12" y="68">processed_at / dead_lettered_at</text></g>
+  <g transform="translate(1070 390)"><use href="#entity"/><text class="name" x="12" y="19">rider_offer</text><text class="field" x="12" y="48">FK order_id • rider_id • expires_at</text><text class="field" x="12" y="68">accepted / rejected / expired timestamps</text></g>
+  <g transform="translate(1070 520)"><use href="#entity"/><text class="name" x="12" y="19">rider_assignment</text><text class="field" x="12" y="48">unique FK order_id • rider_id • offer_id</text><text class="field" x="12" y="68">one current assignment per order</text></g>
+  <g transform="translate(760 520)"><use href="#entity"/><text class="name" x="12" y="19">rider_assignment_history</text><text class="field" x="12" y="48">FK order_id • rider_id • offer_id</text><text class="field" x="12" y="68">released_at • release_reason</text></g>
+  <g transform="translate(1070 650)"><use href="#entity"/><text class="name" x="12" y="19">dispatch_exception</text><text class="field" x="12" y="48">unique FK order_id • rider_id</text><text class="field" x="12" y="68">reason • occurred_at</text></g>
+  <g transform="translate(400 1000)"><use href="#entity"/><text class="name" x="12" y="19">conversation</text><text class="field" x="12" y="48">FK customer_id • title • status</text><text class="field" x="12" y="68">messages • optional ticket link</text></g>
+  <g transform="translate(400 1125)"><use href="#entity"/><text class="name" x="12" y="19">conversation_message</text><text class="field" x="12" y="48">FK conversation_id • optional sender_actor_id</text><text class="field" x="12" y="68">sender_type • content • created_at</text></g>
+  <g transform="translate(680 1125)"><use href="#entity"/><text class="name" x="12" y="19">ai_interaction_log</text><text class="field" x="12" y="48">FK conversation_id • provider • model</text><text class="field" x="12" y="68">outcome • latency • created_at</text></g>
+  <g transform="translate(720 1000)"><use href="#entity"/><text class="name" x="12" y="19">support_ticket</text><text class="field" x="12" y="48">FK customer_id • optional conversation_id</text><text class="field" x="12" y="68">assigned_agent_id • escalated_by_id</text></g>
+  <g transform="translate(1070 1000)"><use href="#entity"/><text class="name" x="12" y="19">support_ticket_message</text><text class="field" x="12" y="48">FK ticket_id • optional sender_actor_id</text><text class="field" x="12" y="68">content • internal_note</text></g>
+  <g transform="translate(960 1125)"><use href="#entity"/><text class="name" x="12" y="19">admin_audit_log</text><text class="field" x="12" y="48">FK actor_id • action / resource metadata</text><text class="field" x="12" y="68">created_at • details</text></g>
+  <g transform="translate(1270 1125)"><use href="#entity"/><text class="name" x="12" y="19">restaurant_deactivation_request</text><text class="field" x="12" y="48">FK restaurant_id • requested_by_id</text><text class="field" x="12" y="68">optional reviewed_by_id • status / note</text></g>
+</svg>

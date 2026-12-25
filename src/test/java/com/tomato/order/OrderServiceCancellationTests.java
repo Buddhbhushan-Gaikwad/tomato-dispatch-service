@@ -48,8 +48,9 @@ class OrderServiceCancellationTests {
 		orders = mock(OrderRepository.class);
 		payments = mock(PaymentRepository.class);
 		trackingStreams = mock(TrackingStreamService.class);
+		RestaurantRepository restaurants = mock(RestaurantRepository.class);
 		service = new OrderService(orders, mock(CustomerRepository.class),
-				mock(RestaurantRepository.class), mock(MenuItemRepository.class),
+				restaurants, mock(MenuItemRepository.class),
 				mock(IdempotencyRecordRepository.class), mock(DispatchOutboxEventRepository.class),
 				mock(RiderAssignmentRepository.class), mock(RiderRepository.class), payments,
 				new ObjectMapper(), Clock.systemUTC(), trackingStreams,
@@ -60,6 +61,7 @@ class OrderServiceCancellationTests {
 		Customer customer = new Customer(customerActor);
 		Restaurant restaurant = new Restaurant(restaurantActor, "Demo Kitchen", null,
 				"Pickup address", new BigDecimal("18.400000"), new BigDecimal("76.560000"), true);
+		when(restaurants.findByActor_Subject("restaurant@example.test")).thenReturn(Optional.of(restaurant));
 		order = new OrderRecord(customer, restaurant, "Delivery address",
 				new BigDecimal("18.410000"), new BigDecimal("76.570000"),
 				new BigDecimal("100.00"), BigDecimal.ZERO, BigDecimal.ZERO);

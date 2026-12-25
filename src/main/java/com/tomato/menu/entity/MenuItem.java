@@ -25,6 +25,8 @@ public class MenuItem {
 	private String currencyCode = "INR";
 	private boolean available;
 	@Column(nullable = false)
+	private boolean deleted;
+	@Column(nullable = false)
 	private Instant createdAt = Instant.now();
 	@Column
 	private Instant updatedAt = Instant.now();
@@ -47,6 +49,7 @@ public class MenuItem {
 	public BigDecimal getUnitPrice() { return unitPrice; }
 	public String getCurrencyCode() { return currencyCode; }
 	public boolean isAvailable() { return available; }
+	public boolean isDeleted() { return deleted; }
 	public void update(String name, String description, BigDecimal unitPrice, boolean available) {
 		this.name = name;
 		this.description = description;
@@ -55,4 +58,9 @@ public class MenuItem {
 		this.updatedAt = Instant.now();
 	}
 	public void setAvailable(boolean available) { this.available = available; this.updatedAt = Instant.now(); }
+	public void softDelete() {
+		this.deleted = true;
+		this.available = false;
+		this.updatedAt = Instant.now();
+	}
 }

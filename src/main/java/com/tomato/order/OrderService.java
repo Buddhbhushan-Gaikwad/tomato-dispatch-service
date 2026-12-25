@@ -8,6 +8,7 @@ import java.time.Clock;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.TreeMap;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -117,9 +118,12 @@ public class OrderService {
 		}
 
 		validateCoordinates(request);
-		Restaurant restaurant = restaurants.findById(request.restaurantId())
+		Restaurant restaurant = restaurants.lockById(request.restaurantId())
 				.filter(Restaurant::isActive)
 				.orElseThrow(() -> new ApiNotFoundException("Active restaurant not found"));
+		if (!restaurant.isAcceptingOrders()) {
+			throw new ConflictException("Restaurant is temporarily closed to new orders");
+		}
 		if (restaurant.getLatitude() == null || restaurant.getLongitude() == null) {
 			throw new ConflictException("Restaurant pickup coordinates are not configured");
 		}
@@ -141,7 +145,8 @@ public class OrderService {
 			}
 			MenuItem item = menuItems.findById(entry.getKey())
 					.orElseThrow(() -> new ApiNotFoundException("Menu item not found"));
-			if (!item.isAvailable() || !item.getRestaurant().getId().equals(restaurant.getId())) {
+			if (item.isDeleted() || !item.isAvailable()
+					|| !item.getRestaurant().getId().equals(restaurant.getId())) {
 				throw new ConflictException("Menu item is unavailable or belongs to another restaurant");
 			}
 			selectedItems.put(item, entry.getValue());
@@ -179,13 +184,19 @@ public class OrderService {
 
 		boolean restaurant = hasAuthority(auth, "ROLE_RESTAURANT");
 		boolean rider = hasAuthority(auth, "ROLE_RIDER");
+		Restaurant ownRestaurant = null;
+		if (restaurant) {
+			ownRestaurant = restaurants.findByActor_Subject(subject(auth))
+					.filter(Restaurant::isActive)
+					.orElseThrow(() -> new AccessDeniedException("Active restaurant account required"));
+			if (!Objects.equals(ownRestaurant.getId(), order.getRestaurant().getId())) {
+				throw new AccessDeniedException("Restaurant can only update its own orders");
+			}
+		}
 		if (target == OrderStatus.CANCELLED) {
 			cancel(auth, id, order, restaurant);
 			trackingStreams.publishStatusAfterCommit(id, target.name());
 			return response(order);
-		}
-		if (restaurant && !order.getRestaurant().getActor().getSubject().equals(subject(auth))) {
-			throw new AccessDeniedException("Restaurant can only update its own orders");
 		}
 		Long riderId = null;
 		if (rider) {
@@ -251,11 +262,13 @@ public class OrderService {
 	public OrderDetailResponse get(Authentication auth, Long id) {
 		OrderRecord order = orders.findById(id)
 				.orElseThrow(() -> new ApiNotFoundException("Order not found"));
+		boolean restaurantOwnsOrder = hasAuthority(auth, "ROLE_RESTAURANT")
+				&& restaurants.findByActor_Subject(subject(auth)).filter(Restaurant::isActive)
+						.map(restaurant -> restaurant.getId().equals(order.getRestaurant().getId())).orElse(false);
 		boolean authorized = hasAuthority(auth, "ROLE_ADMIN")
 				|| (hasAuthority(auth, "ROLE_CUSTOMER")
 					&& order.getCustomer().getActor().getSubject().equals(subject(auth)))
-				|| (hasAuthority(auth, "ROLE_RESTAURANT")
-					&& order.getRestaurant().getActor().getSubject().equals(subject(auth)))
+				|| restaurantOwnsOrder
 				|| (hasAuthority(auth, "ROLE_RIDER")
 					&& riders.findByActor_Subject(subject(auth))
 							.map(com.tomato.rider.entity.Rider::getId)
@@ -270,11 +283,34 @@ public class OrderService {
 		if (!hasAuthority(auth, "ROLE_RESTAURANT")) {
 			throw new AccessDeniedException("Restaurant role required");
 		}
-		Restaurant restaurant = restaurants.findByActor_Subject(subject(auth))
+		Restaurant restaurant = restaurants.findByActor_Subject(subject(auth)).filter(Restaurant::isActive)
 				.orElseThrow(() -> new ApiNotFoundException("Authenticated restaurant actor not found"));
 		return orders.findByRestaurantIdAndStatusInOrderByCreatedAtAsc(restaurant.getId(),
 				List.of(OrderStatus.PLACED, OrderStatus.ACCEPTED, OrderStatus.READY))
 				.stream().map(this::detail).toList();
+	}
+
+	@Transactional(readOnly = true)
+	public List<OrderDetailResponse> restaurantOrders(Authentication auth) {
+		Restaurant restaurant = activeRestaurant(auth);
+		return orders.findByRestaurantIdOrderByCreatedAtDesc(restaurant.getId()).stream()
+				.map(this::detail).toList();
+	}
+
+	@Transactional(readOnly = true)
+	public OrderDetailResponse restaurantOrder(Authentication auth, Long id) {
+		Restaurant restaurant = activeRestaurant(auth);
+		OrderRecord order = orders.findByIdAndRestaurantId(id, restaurant.getId())
+				.orElseThrow(() -> new ApiNotFoundException("Order not found"));
+		return detail(order);
+	}
+
+	private Restaurant activeRestaurant(Authentication auth) {
+		if (!hasAuthority(auth, "ROLE_RESTAURANT")) {
+			throw new AccessDeniedException("Restaurant role required");
+		}
+		return restaurants.findByActor_Subject(subject(auth)).filter(Restaurant::isActive)
+				.orElseThrow(() -> new AccessDeniedException("Active restaurant account required"));
 	}
 
 	private void validateCoordinates(CreateOrderRequest request) {

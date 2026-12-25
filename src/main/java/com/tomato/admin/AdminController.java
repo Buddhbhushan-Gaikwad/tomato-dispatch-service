@@ -21,8 +21,10 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import com.tomato.common.exception.ApiNotFoundException;
-import com.tomato.menu.entity.MenuItem;
-import com.tomato.menu.repository.MenuItemRepository;
+import com.tomato.menu.MenuManagementService;
+import com.tomato.menu.dto.MenuDtos.MenuAvailabilityRequest;
+import com.tomato.menu.dto.MenuDtos.MenuItemRequest;
+import com.tomato.menu.dto.MenuDtos.MenuResponse;
 import com.tomato.restaurant.entity.Restaurant;
 import com.tomato.restaurant.repository.RestaurantRepository;
 import com.tomato.rider.entity.Rider;
@@ -39,18 +41,18 @@ import com.tomato.user.service.AccountProvisioningService;
 public class AdminController {
 	private final ActorIdentityRepository actors;
 	private final RestaurantRepository restaurants;
-	private final MenuItemRepository menuItems;
+	private final MenuManagementService menuManagement;
 	private final RiderRepository riders;
 	private final AccountCredentialRepository credentials;
 	private final AccountProvisioningService accountProvisioning;
 	private final AdminAuditService audit;
 
 	public AdminController(ActorIdentityRepository actors, RestaurantRepository restaurants,
-			MenuItemRepository menuItems, RiderRepository riders, AccountCredentialRepository credentials,
+			MenuManagementService menuManagement, RiderRepository riders, AccountCredentialRepository credentials,
 			AccountProvisioningService accountProvisioning, AdminAuditService audit) {
 		this.actors = actors;
 		this.restaurants = restaurants;
-		this.menuItems = menuItems;
+		this.menuManagement = menuManagement;
 		this.riders = riders;
 		this.credentials = credentials;
 		this.accountProvisioning = accountProvisioning;
@@ -76,10 +78,13 @@ public class AdminController {
 	@Transactional
 	public RestaurantResponse active(Authentication auth, @PathVariable Long id,
 			@Valid @RequestBody ActiveRequest request) {
-		Restaurant restaurant = restaurants.findById(id)
+		Restaurant restaurant = restaurants.lockById(id)
 				.orElseThrow(() -> new ApiNotFoundException("Restaurant not found"));
 		boolean previous = restaurant.isActive();
 		restaurant.setActive(request.active());
+		if (!request.active()) {
+			restaurant.setAcceptingOrders(false);
+		}
 		credentials.findById(id).ifPresent(credential -> {
 			if (request.active() && credential.getRole().equals("RESTAURANT_APPLICANT")) {
 				credential.setRole("RESTAURANT");
@@ -107,40 +112,40 @@ public class AdminController {
 	@PostMapping({"/restaurants/{id}/menu-items", "/restaurants/{id}/menu"})
 	@ResponseStatus(HttpStatus.CREATED)
 	@Transactional
-	public MenuResponse menu(Authentication auth, @PathVariable Long id, @Valid @RequestBody MenuRequest request) {
+	public MenuResponse menu(Authentication auth, @PathVariable Long id,
+			@Valid @RequestBody MenuItemRequest request) {
 		Restaurant restaurant = restaurants.findById(id)
 				.orElseThrow(() -> new ApiNotFoundException("Restaurant not found"));
-		MenuItem item = menuItems.save(new MenuItem(restaurant, request.name(),
-				request.description(), money(request.unitPrice()), request.available()));
+		var item = menuManagement.addMenuItem(restaurant, request);
 		audit.record(auth, "MENU_ITEM_CREATED", "MENU_ITEM", item.getId().toString(),
 				Map.of("restaurantId", id, "name", item.getName(), "unitPrice", item.getUnitPrice()));
-		return menu(item);
+		return MenuResponse.from(item);
 	}
 
 	@PatchMapping("/restaurants/{id}/menu-items/{itemId}")
 	@Transactional
 	public MenuResponse updateMenu(Authentication auth, @PathVariable Long id, @PathVariable Long itemId,
-			@Valid @RequestBody MenuUpdateRequest request) {
-		MenuItem item = itemForRestaurant(id, itemId);
+			@Valid @RequestBody MenuItemRequest request) {
+		var item = menuManagement.findItemForRestaurant(id, itemId);
 		Map<String, Object> previous = Map.of("name", item.getName(),
 				"unitPrice", item.getUnitPrice(), "available", item.isAvailable());
-		item.update(request.name(), request.description(), money(request.unitPrice()), request.available());
+		menuManagement.updateMenuItem(item, request);
 		audit.record(auth, "MENU_ITEM_UPDATED", "MENU_ITEM", itemId.toString(),
 				Map.of("from", previous, "to", Map.of("name", item.getName(),
 						"unitPrice", item.getUnitPrice(), "available", item.isAvailable())));
-		return menu(item);
+		return MenuResponse.from(item);
 	}
 
 	@PatchMapping("/restaurants/{id}/menu-items/{itemId}/availability")
 	@Transactional
 	public MenuResponse availability(Authentication auth, @PathVariable Long id, @PathVariable Long itemId,
-			@Valid @RequestBody AvailabilityRequest request) {
-		MenuItem item = itemForRestaurant(id, itemId);
+			@Valid @RequestBody MenuAvailabilityRequest request) {
+		var item = menuManagement.findItemForRestaurant(id, itemId);
 		boolean previous = item.isAvailable();
-		item.setAvailable(request.available());
+		menuManagement.updateAvailability(item, request.available());
 		audit.record(auth, "MENU_ITEM_AVAILABILITY_CHANGED", "MENU_ITEM", itemId.toString(),
 				Map.of("from", previous, "to", request.available()));
-		return menu(item);
+		return MenuResponse.from(item);
 	}
 
 	@PostMapping("/riders")
@@ -190,20 +195,7 @@ public class AdminController {
 	@Transactional(readOnly = true)
 	public List<MenuResponse> getMenu(@PathVariable Long id) {
 		if (!restaurants.existsById(id)) throw new ApiNotFoundException("Restaurant not found");
-		return menuItems.findByRestaurantId(id).stream().map(this::menu).toList();
-	}
-
-	private MenuItem itemForRestaurant(Long restaurantId, Long itemId) {
-		MenuItem item = menuItems.findById(itemId)
-				.orElseThrow(() -> new ApiNotFoundException("Menu item not found"));
-		if (!item.getRestaurant().getId().equals(restaurantId)) {
-			throw new ApiNotFoundException("Menu item not found for this restaurant");
-		}
-		return item;
-	}
-
-	private BigDecimal money(BigDecimal value) {
-		return value.setScale(2, java.math.RoundingMode.UNNECESSARY);
+		return menuManagement.getMenu(id).stream().map(MenuResponse::from).toList();
 	}
 
 	private RestaurantResponse restaurant(Restaurant restaurant) {
@@ -211,10 +203,6 @@ public class AdminController {
 				restaurant.getAddress(), restaurant.getLatitude(), restaurant.getLongitude(), restaurant.isActive());
 	}
 
-	private MenuResponse menu(MenuItem item) {
-		return new MenuResponse(item.getId(), item.getName(), item.getDescription(),
-				item.getUnitPrice(), item.isAvailable());
-	}
 	private RiderResponse riderResponse(AccountCredential credential, Rider rider) {
 		ActorIdentity actor = credential.getActor();
 		return new RiderResponse(actor.getId(), rider.getId(), actor.getDisplayName(),
@@ -236,16 +224,6 @@ public class AdminController {
 	public record RiderApplicationReview(Long id, String name, String email, String phone, int capacity,
 			String status) {}
 	public record ActiveRequest(@NotNull Boolean active) {}
-	public record MenuRequest(@NotBlank @Size(max = 200) String name,
-			@Size(max = 2000) String description,
-			@NotNull @DecimalMin("0.01") @Digits(integer = 10, fraction = 2) BigDecimal unitPrice,
-			@NotNull Boolean available) {}
-	public record MenuUpdateRequest(@NotBlank @Size(max = 200) String name,
-			@Size(max = 2000) String description,
-			@NotNull @DecimalMin("0.01") @Digits(integer = 10, fraction = 2) BigDecimal unitPrice,
-			@NotNull Boolean available) {}
-	public record AvailabilityRequest(@NotNull Boolean available) {}
-	public record MenuResponse(Long id, String name, String description, BigDecimal unitPrice, boolean available) {}
 	public record RiderCreate(@NotBlank @Size(max = 200) String name,
 			@NotBlank @Email @Size(max = 254) String email,
 			@NotBlank @Size(min = 12, max = 200) String password,

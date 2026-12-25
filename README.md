@@ -21,6 +21,20 @@ A Spring Boot backend for food ordering and delivery operations. It provides API
 The default local configuration uses PostgreSQL at `localhost:5432` with database `tomatoTest`, and Redis at `localhost:6379`. Configure the `TOMATO_DB_*`, `TOMATO_REDIS_*`, and `TOMATO_JWT_SECRET` environment variables for your environment. Use a unique JWT secret outside local development. Configure `TOMATO_PAYMENT_WEBHOOK_SECRET` for signed payment events; optional AI integration requires its provider API key.
 The evaluation hooks are disabled unless `TOMATO_EVAL_ACTORS_ENABLED=true`.
 
+## Database migrations
+
+Hibernate remains responsible for ORM mapping, while Flyway owns schema creation and changes. On a new, empty database, Flyway applies the versioned SQL files in `src/main/resources/db/migration` before Hibernate validates the mappings. Do not use `ddl-auto=update`; Hibernate is configured with `ddl-auto=validate` so it reports mapping/schema mismatches without changing the database.
+
+For a database that already contains the Hibernate-created tables, back it up and verify that its schema matches the current entities before the first Flyway startup. Baseline that existing schema at version `1` once (this records the existing schema; it does not run `V1` or alter application tables):
+
+```powershell
+$env:SPRING_FLYWAY_BASELINE_ON_MIGRATE = "true"
+$env:SPRING_FLYWAY_BASELINE_VERSION = "1"
+& (Join-Path $PWD 'mvnw.cmd') spring-boot:run
+```
+
+Flyway records the baseline before Hibernate validates the schema. If validation fails, do not serve traffic; resolve the mismatch against the backup before proceeding. After startup and validation succeed, stop the application and remove the temporary variables with `Remove-Item Env:SPRING_FLYWAY_BASELINE_ON_MIGRATE` and `Remove-Item Env:SPRING_FLYWAY_BASELINE_VERSION`. Do not enable automatic baselining permanently: it is intended only for the one-time adoption of an existing, verified schema. Fresh databases should run `V1` normally.
+
 ## Run locally
 
 Create the `tomatoTest` PostgreSQL database and start PostgreSQL and Redis. In PowerShell, set any required environment values, then start the application:
@@ -35,6 +49,33 @@ $env:TOMATO_JWT_SECRET = "replace-with-a-random-secret-at-least-32-characters"
 ```
 
 OpenAPI/Swagger UI is available at [http://localhost:8080/docs](http://localhost:8080/docs).
+
+## Deploy the API on Render
+
+The root `Dockerfile` builds and runs the Spring Boot API as a Java 21 container. Connect the GitHub repository to Render as a **Web Service**, select **Docker** as the runtime, and use the repository's root `Dockerfile`. The application listens on Render's injected `PORT`; configure `/actuator/health` as the service health-check path. Swagger is available at `/docs` after deployment.
+
+1. Push the deployment files to the repository's `main` branch, then create a Render Web Service from `Buddhbhushan-Gaikwad/tomato-dispatch-service` and select the `main` branch. Render builds and deploys the Docker image from the repository; you do not need to build or upload an image manually.
+2. Provision PostgreSQL and Redis with TLS enabled. Use a new, empty PostgreSQL database for the first deployment so Flyway can create its schema; for a database that already contains the application tables, follow the one-time baseline guidance above.
+3. Add the following values in the Render service's **Environment** settings. Use the actual provider values there; do not commit credentials or pass secrets as Docker build arguments.
+
+   - `TOMATO_DB_URL`: PostgreSQL JDBC URL, for example `jdbc:postgresql://<database-host>:5432/<database-name>?sslmode=require`
+   - `TOMATO_DB_USERNAME`: database username
+   - `TOMATO_DB_PASSWORD`: database password
+   - `TOMATO_REDIS_URL`: complete TLS connection URL in `rediss://default:<url-encoded-password>@<redis-host>:6379` format (not a Redis REST URL or token)
+   - `TOMATO_JWT_SECRET`: a newly generated random secret of at least 32 characters
+   - `TOMATO_JWT_ISSUER`: the exact public Render URL, such as `https://<your-service>.onrender.com`
+
+   Render supplies `PORT` automatically; do not set it manually. Set `TOMATO_GEMINI_API_KEY` only if enabling AI support and `TOMATO_PAYMENT_WEBHOOK_SECRET` only when configuring signed payment webhooks. Keep evaluation actors disabled in production.
+4. Set the Render health-check path to `/actuator/health`, deploy, and wait for Flyway and Hibernate schema validation to succeed. Verify `https://<your-service>.onrender.com/actuator/health` and open `https://<your-service>.onrender.com/docs`.
+
+The `.env` file is ignored by Git and is not automatically read by Spring Boot. For a local Docker run, create your own `.env` from `.env.example`, update its database and Redis values, then use:
+
+```powershell
+docker build -t tomato-api .
+docker run --rm --env-file .env -p 8080:8080 tomato-api
+```
+
+Do not use the example or local development secrets as production credentials. Generate production secrets and enter them directly in Render's Environment settings. The public deployment requires the database, Redis, and JWT values above.
 
 ## Restaurant and rider onboarding
 

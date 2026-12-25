@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900" role="img" aria-labelledby="title desc">
+  <title id="title">Tomato rider location and customer tracking</title>
+  <desc id="desc">The rider sends authenticated GPS coordinates. The API validates ownership and coordinates, then writes Redis GEO and an expiring freshness key. Customer snapshot or SSE tracking combines PostgreSQL order and assignment state with a fresh Redis position and heuristic ETA.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#526579"/></marker>
+    <style>
+      .bg{fill:#f6f8fb}.node{fill:#fff;stroke:#71879a;stroke-width:2;rx:14}.data{fill:#e2f2ef;stroke:#298678;stroke-width:2;rx:14}.actor{fill:#203b53;stroke:#203b53;stroke-width:2;rx:14}.stream{fill:#f0eafa;stroke:#8060a5;stroke-width:2;rx:14}.title{font:700 22px Arial,sans-serif;fill:#203b53}.label{font:600 16px Arial,sans-serif;fill:#203b53}.small{font:14px Arial,sans-serif;fill:#405466}.white{fill:#fff}.line{fill:none;stroke:#526579;stroke-width:2.5;marker-end:url(#arrow)}.dash{fill:none;stroke:#8060a5;stroke-width:2.5;stroke-dasharray:8 7;marker-end:url(#arrow)}
+    </style>
+  </defs>
+  <rect class="bg" width="1440" height="900"/>
+  <text class="title" x="48" y="48">Tomato | Rider Location and Customer Tracking</text>
+  <text class="small" x="48" y="75">Durable order/assignment facts stay in PostgreSQL; latest GPS is ephemeral Redis state.</text>
+
+  <rect class="actor" x="48" y="175" width="240" height="115"/>
+  <text class="label white" x="72" y="215">Rider app</text>
+  <text class="small white" x="72" y="245">POST or PUT /api/riders/{id}/location</text>
+  <text class="small white" x="72" y="270">lat / lng coordinates</text>
+
+  <rect class="node" x="350" y="155" width="310" height="155"/>
+  <text class="label" x="374" y="195">RiderController</text>
+  <text class="small" x="374" y="225">Require RIDER role and own subject</text>
+  <text class="small" x="374" y="251">Validate latitude / longitude range</text>
+  <text class="small" x="374" y="277">Call RiderLocationService</text>
+
+  <rect class="data" x="735" y="140" width="320" height="185"/>
+  <text class="label" x="759" y="180">Redis location state</text>
+  <text class="small" x="759" y="210">GEO: tomato:riders:geo</text>
+  <text class="small" x="759" y="236">Last-seen key with TTL (60 sec default)</text>
+  <text class="small" x="759" y="262">Reject absent / stale freshness keys</text>
+  <text class="small" x="759" y="288">Used for proximity and live position</text>
+
+  <rect class="actor" x="48" y="520" width="240" height="115"/>
+  <text class="label white" x="72" y="560">Customer app</text>
+  <text class="small white" x="72" y="590">Snapshot or SSE stream</text>
+  <text class="small white" x="72" y="615">Own order only</text>
+
+  <rect class="node" x="350" y="475" width="310" height="200"/>
+  <text class="label" x="374" y="515">TrackingController</text>
+  <text class="small" x="374" y="545">Authorize customer, restaurant,</text>
+  <text class="small" x="374" y="571">assigned rider, or admin</text>
+  <text class="small" x="374" y="605">GET /tracking returns JSON snapshot</text>
+  <text class="small" x="374" y="631">GET /track subscribes SSE emitter</text>
+  <text class="small" x="374" y="657">Snapshot includes locationAvailable</text>
+
+  <rect class="data" x="735" y="430" width="320" height="155"/>
+  <text class="label" x="759" y="470">PostgreSQL</text>
+  <text class="small" x="759" y="500">Order status and delivery points</text>
+  <text class="small" x="759" y="526">Restaurant pickup coordinates</text>
+  <text class="small" x="759" y="552">Rider assignment and exceptions</text>
+
+  <rect class="node" x="1120" y="430" width="270" height="155"/>
+  <text class="label" x="1144" y="470">EtaEstimator</text>
+  <text class="small" x="1144" y="500">Haversine distance, factor 1.3,</text>
+  <text class="small" x="1144" y="526">25 km/h default, pickup buffer</text>
+  <text class="small" x="1144" y="552">Approximation, not routed ETA</text>
+
+  <rect class="stream" x="735" y="665" width="655" height="125"/>
+  <text class="label" x="759" y="705">TrackingStreamService (in-process)</text>
+  <text class="small" x="759" y="735">SSE: initial snapshot, status/assignment after commit, location/ETA updates</text>
+  <text class="small" x="759" y="761">Per-JVM SseEmitter registry; no cross-instance fan-out is implemented</text>
+
+  <path class="line" d="M288 232 H350"/>
+  <path class="line" d="M660 232 H735"/>
+  <path class="line" d="M895 325 V410 H660 V475"/>
+  <path class="line" d="M288 578 H350"/>
+  <path class="line" d="M660 535 H735"/>
+  <path class="line" d="M1055 500 H1120"/>
+  <path class="line" d="M1220 585 V665"/>
+  <path class="dash" d="M660 625 H700 V725 H735"/>
+  <path class="dash" d="M1055 240 H1090 V725 H1055"/>
+  <text class="small" x="48" y="760">GPS writes are independent of order creation; stale GPS never counts as a fresh rider position.</text>
+</svg>
